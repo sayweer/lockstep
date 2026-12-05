@@ -136,6 +136,11 @@
       "what": "LockRegistry.setRemote(C-Chain blockchain ID, TeleporterNotifier) on the L1",
       "chain": "device",
       "txHash": "0x70e217826c5bf735111bacf626493b0da8b89c33f6a9ab0bd6d5561872a8ac14"
+    },
+    {
+      "what": "InvestorRegistry.grantRole(KYC_ADMIN_ROLE, relayer) for the mock demo KYC",
+      "chain": "money",
+      "txHash": "0x183be346383cc162e1e634ddfb83d88306398702a74fc2c172019f5b801cd1e1"
     }
   ],
   "demoDevice": {
@@ -258,6 +263,21 @@
       "what": "Pay loan 6 at lock level 3; the phone leaves kiosk mode 4 s after the payment was sent",
       "chain": "money",
       "txHash": "0xd5757ddf14eb78f9255c89e5829a2a837d474e450c827aa9c34a0d9ed905d50e"
+    },
+    {
+      "what": "Same phone after a reset: a new TEE key, enrolled again through /api/relay/enroll (one key per loan)",
+      "chain": "device",
+      "txHash": "0xbc4ee2999c0e71e9a1b558246b6a54124f0aa2b57823a60a7bf6d223feb59341"
+    },
+    {
+      "what": "Demo video run: originate loan 8 for the phone; the L1 lock level went 0 -> 1 -> 2 -> 3 over the next 90 s and the phone followed (notice, partial, kiosk)",
+      "chain": "money",
+      "txHash": "0x1cfd3a99f492b0151bbe00cc795ffabf68ff5031a610d71d733964097985517d"
+    },
+    {
+      "what": "Demo video run: pay off loan 8 at level 3; the loan closes on both chains and the phone leaves kiosk mode about 1 s later",
+      "chain": "money",
+      "txHash": "0xed1ff702282a324283008d422c6226144f8e98421abae6faae242ae5ad866afe"
     }
   ],
   "retiredContracts": [

@@ -12,14 +12,14 @@
 | **Challenge / track** | Lending & Yield, Real-World Assets |
 | **Short description** | Pay-as-you-go phone lenders in emerging markets use a remote device lock as their only collateral, but the investors funding them cannot see whether the phones exist or whether the lock rules are applied. LOCKSTEP verifies a daily hardware-signed heartbeat from every financed phone with Avalanche's P-256 precompile, computes the lock level from rules fixed in a contract, and funds the loans from a senior/junior USDC pool whose loss waterfall is onchain. |
 | **Repository** | https://github.com/sayweer/lockstep |
+| **Demo video** | https://youtu.be/5BFR1tx68As |
 | **Live demo** | https://lockstep-omega.vercel.app/ (Vercel: data room, demo console and the phone relayer API `/api/relay/*`; reads Fuji C-Chain and the LOCKSTEP L1 directly) |
-| **Demo video** | TODO (team): public link, 2.5 minutes at most |
 | **Pitch deck** | N/A |
 | **Network** | Money on Avalanche Fuji C-Chain (43113); device contracts on our own Fuji L1 "LOCKSTEP Device Chain" (chain ID 202612), connected over ICM. See section 3.3 |
 | **L1 bonus claimed** | Yes: device enrollment and P-256 heartbeats run on the L1, and payments on C-Chain unlock devices there over Teleporter (section 3.3) |
 | **Tech stack** | Solidity 0.8.28, Foundry, OpenZeppelin 5.7 (ERC-4626, P256), Avalanche P-256 precompile, Teleporter/ICM, Next.js, viem, wagmi |
-| **Team** | Seyit Ali Değirmen, Ali Andaç Erdaş, Barış, see [Team](#14-team) |
 | **Status** | Working end to end across Fuji C-Chain (money) and the LOCKSTEP L1 (devices): tranche deposits, loan origination and repayment on C-Chain; device enrollment, P-256 heartbeats and the lock ladder on the L1; a C-Chain payment unlocks the device on the L1 over ICM. Mobile money and KYC are mocked (section 13) |
+| **Team** | Seyit Ali Değirmen, Ali Andaç Erdaş, Barış, see [Team](#14-team) |
 
 ## 2. Event partner technologies
 
@@ -85,6 +85,7 @@ The pool uses the organizers' Fuji test USDC `0x4B0a3494DfE605bEDD545c5c16e6282A
 | Relayer enrolls a second device key through /api/relay/enroll | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x57ddf2b809f8e1ce405d5e4852d99778336817c1c2f15f436eaf874b455b6286 |
 | Originate loan 2 on the KE-PAYGO profile (daily instalments, partial lock after 3 days, full after 7) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x56e340161ed1de54ed9c98f4524322c2773b53107ab475dda3fa24022630e257 |
 | Device-signed P-256 heartbeat relayed through /api/relay/heartbeat | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xaf7bdb2b47eb848a19cab079567dbccbab2f01e6a3c9d65ca1b2b687eb8f5421 |
+| Mock demo KYC: /api/kyc/demo sets tier 1 (7 days) for a fresh address | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x87cf8a336f464adde243c1198ddf45a2ca52426f1fe3b45ce26515597cee091b |
 | Anyone re-sends loan 2's state to the device chain (resync, repairs a lost notification) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xfd273670b8ac483ab211cd37761d76f384fa766fddea8948527f3b7d0df5101e |
 
 The rows above ran while the device contracts were on Fuji C-Chain (before the L1 was live). The same flow then ran with the device contracts on the L1, the pool's notifier switched to `TeleporterNotifier`, and every loan update and payment delivered to the L1 over ICM:
@@ -109,6 +110,9 @@ The rows above ran while the device contracts were on Fuji C-Chain (before the L
 | Pay loan 5 while the phone is in full restriction (kiosk); the L1 lock level drops to 0 about 4 s later | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xa1d8f91fbb745b96730615bd88bc482ec75c582d9666cbd37ba9ba739646d89a |
 | Originate loan 6 for the same phone (retest after the Realme lock-task fix) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x3614d5012812596a75b47e127b193984163833fe3a5c0d1532101e4c21834883 |
 | Pay loan 6 at lock level 3; the phone leaves kiosk mode 4 s after the payment was sent | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xd5757ddf14eb78f9255c89e5829a2a837d474e450c827aa9c34a0d9ed905d50e |
+| Same phone after a reset: a new TEE key, enrolled again through /api/relay/enroll (one key per loan) | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0xbc4ee2999c0e71e9a1b558246b6a54124f0aa2b57823a60a7bf6d223feb59341 |
+| Demo video run: originate loan 8 for the phone; the L1 lock level went 0 → 1 → 2 → 3 over the next 90 s and the phone followed (notice, partial, kiosk) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x1cfd3a99f492b0151bbe00cc795ffabf68ff5031a610d71d733964097985517d |
+| Demo video run: pay off loan 8 at level 3; the loan closes on both chains and the phone leaves kiosk mode about 1 s later | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xed1ff702282a324283008d422c6226144f8e98421abae6faae242ae5ad866afe |
 
 In the L1 run, loan 3's lock level on the L1 moved 0 → 1 → 2 → 3, and the C-Chain repayment brought it back to 0 once the ICM relayer delivered the message.
 
@@ -192,11 +196,11 @@ The rule we design to: our total fee must be smaller than the lender's funding s
 | ![Devices](docs/assets/devices.png) | ![How it works](docs/assets/how-it-works.png) |
 
 **How to try it (under 2 minutes):**
-1. Open the live demo. The **Story** page needs no wallet: scroll through one loan (key in the phone's chip, signed heartbeat, the lock ladder 0 → 3, payment, unlock, investor view). Every step links to the Fuji transaction that performed it, and the hero shows the latest heartbeat the chain accepted.
+1. Open the live demo. The **Story** page needs no wallet: scroll through one loan (key in the phone's chip, signed heartbeat, the lock ladder 0 → 3, payment, unlock, investor view). Every step links to the transaction that performed it (Snowtrace for C-Chain, the in-app viewer for the L1), and the hero shows the latest heartbeat the chain accepted.
 2. **Pool:** live pool value, senior and junior values, NAV, the junior buffer, "fresh collateral" (devices with a heartbeat in the last 24h) and the stress-test slider. At a 40% default rate the junior tranche absorbs the loss and the senior tranche stays whole.
-3. **Devices:** every enrolled device, a 24-hour heartbeat trace per device and each P-256-verified heartbeat, linked to Snowtrace.
+3. **Devices:** every enrolled device, a 24-hour heartbeat trace per device and each P-256-verified heartbeat, linked to its L1 transaction in the in-app viewer.
 4. **Borrower:** enter loan `3` (the L1 demo loan) to see `paidUntil`, the live lock level and the phone simulator. Connect MetaMask or Core on Fuji (test AVAX: https://build.avax.network/console/primary-network/faucet); if the loan is overdue, "Pay" sends test USDC. This stands in for mobile money and is marked as a mock. The lock level drops to 0.
-5. **Invest:** "Get test USDC" claims from the hackathon faucet. Depositing needs a KYC tier; in the demo an admin sets tiers, which is mocked.
+5. **Invest:** "Get test USDC" claims from the hackathon faucet. Depositing needs a KYC tier: "Get demo KYC (tier 1)" makes our server set tier 1 for 7 days on `InvestorRegistry`, which is mocked. Tier 2 (junior) is still set by an admin.
 
 To replay the full onchain flow from a terminal, see `frontend/scripts/demo-flow.mjs` (section 11).
 
@@ -243,7 +247,8 @@ flowchart LR
 | Notifiers | `LocalNotifier` (same chain) and `TeleporterNotifier` (ICM to the device L1) | Solidity, Teleporter v1 |
 | Frontend | Data room, invest, devices, borrower and phone simulator | Next.js, viem, wagmi |
 | Android app | Device Owner kiosk, Keystore key, heartbeat service, fail-open lock policy | Kotlin (`android/`) |
-| Relayer | Wraps the phone's P-256-signed heartbeat and enrollment into Fuji transactions; cannot forge a heartbeat | Next.js route handlers, viem |
+| Relayer | Wraps the phone's P-256-signed heartbeat and enrollment into transactions on the device L1; cannot forge a heartbeat | Next.js route handlers, viem |
+| ICM relayer | Carries `TeleporterNotifier` messages from C-Chain to `LockRegistry` on the L1; one instance we run next to the L1 node | `icm-relayer` v1.8.4 in Docker |
 
 **Key flows:**
 - **Repay → unlock.** `LockstepPool.repay(loanId, amount)` applies interest first, then principal, advances `paidUntil` by whole instalments, closes the loan when principal reaches zero, then calls the notifier with a `LockstepMessages` payment message carrying a per-loan sequence number.
@@ -272,7 +277,7 @@ flowchart LR
 | Lender exits its first loss | Yes | A lender with loans outstanding cannot transfer or redeem junior shares below the minimum first-loss share of pool value | `test_RevertWhen_LenderTransfersFirstLossAway`, `test_RevertWhen_LenderRedeemsBelowFirstLoss` |
 | Lost, late or out-of-order pool → device messages | Yes | Every message carries the loan's full snapshot and the newest sequence wins; anyone can call `resync(loanId)` to re-send the current state; a written-off loan stays repayable, so a lock can always be lifted by paying; a dispute freezes the lock for at least 24 hours | `test_resyncDeliversALostCloseNotification`, `test_newerPaymentMessageCarriesTheDispute`, `test_writtenOffLoanCanStillBePaidAndUnlocks` |
 | Clock on an idle L1 / wrong phone clock | Yes | The lock rule is a function of stored loan state and a supplied time (`lockLevelAt`, `deviceViewAt`). Phone and data room pass the money chain's latest block time, so an L1 that produces no blocks, or a phone with a wrong clock, cannot shift the lock | `test_lockLevelAtUsesTheSuppliedClock` |
-| Known limits (not fixed) | Yes | (1) The `LockRegistry` admin can re-point the notifier, so the admin (a multisig in production) is trusted not to forge loan state; the emergency role stays unlock-only. (2) In Teleporter mode origination is not atomic with the device bind: funds leave C-Chain before the device chain accepts the device (atomic in local mode). (3) Heartbeats are evidence for investors; they do not feed NAV or the lock, and on a chain that produces blocks only on demand several pre-signed heartbeats could share one anchor block. (4) The relayer is gated by a shared token, not per-device authentication. | n/a |
+| Known limits (not fixed) | Yes | (1) The `LockRegistry` admin can re-point the notifier, so the admin (a multisig in production) is trusted not to forge loan state; the emergency role stays unlock-only. (2) In Teleporter mode origination is not atomic with the device bind: funds leave C-Chain before the device chain accepts the device (atomic in local mode). (3) Heartbeats are evidence for investors; they do not feed NAV or the lock, and on a chain that produces blocks only on demand several pre-signed heartbeats could share one anchor block. (4) The relayer is gated by a shared token, not per-device authentication. (5) One ICM relayer instance delivers C-Chain → L1 messages. On 5 Dec its C-Chain websocket dropped silently for about 45 minutes, so a new loan reached the L1 late; we forced delivery through the relayer's `/relay` API and restarted it. A late message cannot lock a paid phone: the phone also reads `paidUntil` on C-Chain and unlocks if either chain says paid. Production needs at least two relayers and monitoring. | n/a |
 
 **Static analysis:** Slither 0.11 on `src/` (excluding libraries, tests and scripts). The reentrancy-ordering finding in `LockRegistry` was fixed. The 5 remaining medium findings are strict-equality checks on loan state (for example `principal == 0` to close a loan), which are intended. Foundry: 109 tests pass, including fuzz and invariant tests.
 
@@ -281,8 +286,8 @@ flowchart LR
 | Layer | Technology | Why this choice |
 |---|---|---|
 | Contracts | Solidity 0.8.28, Foundry, OpenZeppelin 5.7 | Audited building blocks (ERC-4626, ERC-721, AccessControl, P256) and fast fuzz/invariant testing |
-| Frontend | Next.js, TypeScript, Tailwind, viem, wagmi | Reads directly from chain, no backend needed, deploys to Vercel |
-| Backend / indexing | None (frontend reads events with `getLogs`) | Fewer moving parts for a live demo |
+| Frontend | Next.js, TypeScript, Tailwind, viem, wagmi | Reads directly from both chains, deploys to Vercel |
+| Backend / indexing | Next.js route handlers on Vercel for the phone relayer (`/api/relay/*`); `icm-relayer` for ICM; no indexer (the frontend reads events with `getLogs`) | Fewer moving parts for a live demo |
 | Oracles / data | None | USDC-denominated, payment-based metrics; no price feed needed |
 | AI / ML | N/A | The product has no AI component |
 | Blockchain | Avalanche Fuji C-Chain, P-256 precompile, Teleporter/ICM, own Subnet-EVM L1 | Native hardware-signature verification and a cheap permissioned device chain bridged to C-Chain liquidity |
@@ -322,6 +327,11 @@ cd ../frontend && npm install && npm run dev
 | `USDC` | No | Override the test USDC (default: organizers' Fuji USDC) |
 | `TELEPORTER`, `MONEY_CHAIN_BLOCKCHAIN_ID`, `LOCAL_NOTIFIER` | No | Device deploy options for the L1/ICM setup |
 | `DEMO_DEVICE_P256_KEY` | Only for `demo-flow.mjs` | Software P-256 key standing in for the phone in the scripted demo |
+| `RELAYER_PRIVATE_KEY` | Only for the relayer API | Key that sends the phone's enrollments and heartbeats (holds `ENROLLER_ROLE` on the L1) |
+| `RELAY_TOKEN` | Only for the relayer API | Shared token the phone sends with relay requests |
+| `RELAYER_RPC_URL` | No | Override the device-chain RPC the relayer sends to |
+| `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_DEVICE_RPC_URL` | No | Override the money-chain and device-chain RPCs the frontend reads |
+| `ICM_RELAYER_PRIVATE_KEY` | Only to run the ICM relayer | Funded STEP key the `icm-relayer` uses on the L1 (setup in `docs/l1/`) |
 
 **Tests:** run `cd contracts && forge test`. 109 tests cover every fund-moving path and its failure path:
 - deposits, withdrawals and subordination
@@ -361,7 +371,7 @@ cd ../frontend && npm install && npm run dev
 | Loan origination paid to the distributor, cost caps, one loan per device | ✅ Working | Live on Fuji |
 | P-256 heartbeat verified onchain | ✅ Working | Live on the L1 via precompile `0x0100` (earlier on Fuji C-Chain) |
 | Lock ladder from immutable per-loan profiles, repay → unlock | ✅ Working | Lock ladder on the L1, repayment on Fuji C-Chain, unlock delivered over ICM (DEMO profile: 1 day = 30 s) |
-| Disputes, late-unlock record, unlock-only emergency role | ✅ Working | Tested; available on Fuji |
+| Disputes, late-unlock record, unlock-only emergency role | ✅ Working | Tested; deployed (disputes start on the pool on C-Chain, lock effects on the L1) |
 | NAV, loss waterfall, default and recovery | ✅ Working | Tested; default needs 90+ real days, so it is not shown live |
 | Story page (landing) | ✅ Working | Scroll-driven walkthrough of one loan with each step linked to its Fuji transaction; the hero re-checks the latest heartbeat's signature against the P-256 precompile from the visitor's browser (`eth_call` to `0x0100`, returns `…01`); an interactive lock-rule playground reads the lock profiles from `LockRegistry` |
 | Data room, demo console and relayer API | ✅ Working | Live at https://lockstep-omega.vercel.app/; the relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) is tested on Fuji: a signed heartbeat was relayed (tx `0xaf7bdb2b47eb848a19cab079567dbccbab2f01e6a3c9d65ca1b2b687eb8f5421`); a tampered signature, a device without a loan, a missing relay token and a repeat within 10 s were rejected |
@@ -369,7 +379,7 @@ cd ../frontend && npm install && npm run dev
 | Android Device Owner app | ✅ Working | Built (`android/`, unit tests, heartbeat bytes match the contract digest). Tested on a Realme C55 (Android 15) as Device Owner: TEE-backed key enrolled on the L1, lock levels 1 → 3 with kiosk at level 3, Emergency call opens the dialer with 112, the phone leaves kiosk mode about 4 s after a C-Chain payment. Realme needed one fix: leaving lock task by clearing the allowlist instead of relying on `stopLockTask()` |
 | Phone relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) | ✅ Working | Tested against Fuji: enrollment and a P-256 heartbeat relayed, bad signature rejected; deployed on Vercel at `/api/relay/*` and sends to the L1 |
 | Mobile money → USDC | 🧪 Mocked | The borrower pays test USDC directly; production would use Kotani Pay or Fonbnk |
-| KYC provider | 🧪 Mocked | An admin sets investor tiers manually |
+| KYC provider | 🧪 Mocked | A "Get demo KYC" button on /invest asks `/api/kyc/demo`, which sets tier 1 (senior) for 7 days from the relayer key (holds `KYC_ADMIN_ROLE`); tier 2 is set by an admin manually |
 | Time scale | 🧪 Mocked | DEMO profile uses 1 day = 30 s; same contract logic as real profiles (KE-PAYGO, IN-RBI) |
 | Repossessed device resale value | 🧪 Mocked | Stress-test parameter in the data room |
 | Device key attestation | 🧪 Mocked | The demo device is a software P-256 key enrolled without attestation |
@@ -380,6 +390,7 @@ cd ../frontend && npm install && npm run dev
 - Attestation proves the device is real, not that the borrower is.
 - FX risk stays with the lender.
 - The NAV loop is capped at 100 active loans.
+- On the Realme test phone the default home app can stay set to the LOCKSTEP app after an unlock, so Home reopens it; one adb command resets it. Not yet fixed in the app.
 
 **Next steps (3 months):**
 1. A testnet pilot with anonymised data from one mid-sized Kenyan PAYGo distributor.
@@ -401,7 +412,7 @@ cd ../frontend && npm install && npm run dev
 ## 15. Anything else
 
 **Answers to the questions judges usually ask:**
-- **What is real, what is mocked?** Real: pool, tranches, loan NFT, device registry, P-256 heartbeat verification on Fuji, lock ladder and repay-unlock. Mocked: mobile money, KYC provider, demo time scale, resale value and device attestation (section 13).
+- **What is real, what is mocked?** Real: pool, tranches and loan NFT on Fuji C-Chain; device registry, P-256 heartbeat verification and the lock ladder on our own L1; repay on C-Chain unlocking the phone over ICM; a real Android phone (Realme C55) enrolled with a TEE key and locked and unlocked by the chain. Mocked: mobile money, KYC provider, demo time scale, resale value and device attestation (section 13).
 - **Why a blockchain instead of a database?** The database belongs to the lender. Here the collateral's liveness is proven by hardware signatures, and the lock rules and loss order are code that the lender cannot change, so an investor anywhere can check them without trusting the lender.
 - **Is locking a phone ethical or legal?** Regulators allow it with limits. The Reserve Bank of India's 2026 guidelines allow locking financed phones from 2027 with strict safeguards, and Kenya licenses asset financing. We encode those safeguards:
   - only the financed device
@@ -414,6 +425,9 @@ cd ../frontend && npm install && npm run dev
 - **Fail-open.** The phone unlocks if either the pool or the device chain says the loan is paid, and a 72-hour lease lifts the lock if the phone cannot reach the chain.
 - **Who takes the first loss?** The junior tranche, where the lender keeps at least 10% of the pool. At a 40% default rate in our stress example the senior tranche is untouched.
 - **Isn't this PayJoy plus a blockchain?** PayJoy-style lenders lock phones from a server you must trust, and onchain credit pools put the loan onchain but not the collateral. LOCKSTEP makes the collateral itself verifiable. Large lenders are potential customers, not rivals.
+- **Why your own L1?** Heartbeats are frequent, tiny writes from many phones. On the L1 they pay gas in STEP, which the operator mints, under a fee schedule the operator controls, and device telemetry stays off the public C-Chain. Money stays on C-Chain with USDC and investors; Teleporter carries each payment to the L1 with no third-party bridge.
+- **Why not lend yourselves?** The money already flows that way: the pool pays the phone price to the shop up front and the borrower repays it with interest in instalments, which goes to investors. Being the lender would need a consumer-credit licence and would put all credit risk on us; a licensed lender originates and keeps the first 10% of losses, and we are the funding and evidence layer under it.
+- **What if your laptop or relayer goes down?** The L1 and the ICM relayer run on a team laptop for this demo (section 3.3). If a message is late, a paid phone still unlocks because it also reads `paidUntil` on C-Chain, and a 72-hour lease lifts any lock without chain contact. Production runs several validators and relayers.
 - **Why Turkey is not the first market:** consumer phone credit there is capped at 12 months, and paying with crypto is prohibited. Kenya licenses PAYGo asset financing and has M-Pesa-to-USDC ramps on Avalanche.
 
 ## 16. License
