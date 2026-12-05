@@ -71,7 +71,7 @@ const COPY: Copy<{
     evidence: {
       aria: "Latest heartbeat on chain",
       title: "Latest heartbeat accepted",
-      sub: "HeartbeatHub, read from Fuji just now",
+      sub: "HeartbeatHub, read from the LOCKSTEP L1 just now",
       device: "Device",
       backs: "Backs loan",
       seq: "Sequence",
@@ -134,7 +134,7 @@ const COPY: Copy<{
     },
     avalanche: {
       heading: "Money on C-Chain, phones on their own chain",
-      lede: "Investors, USDC and the loan book live on Avalanche C-Chain. A million phones checking in every day is a different load, so the device contracts are built to run on a LOCKSTEP L1 with its own gas token, where only allowlisted relayers can send transactions. Avalanche's interchain messaging (ICM) carries every payment from the pool to the device chain.",
+      lede: "Investors, USDC and the loan book live on Avalanche C-Chain. A million phones checking in every day is a different load, so the device contracts run on a LOCKSTEP L1 that pays gas in its own token, STEP. In production only allowlisted relayers would send transactions there. Avalanche's interchain messaging (ICM) carries every payment from the pool to the device chain.",
       bullets: [
         ["P-256 precompile", " checks the phone's hardware signature on chain."],
         ["Teleporter (ICM)", " delivers payment, dispute and close messages."],
@@ -204,7 +204,7 @@ const COPY: Copy<{
     evidence: {
       aria: "Zincirdeki son sinyal",
       title: "Kabul edilen son sinyal",
-      sub: "HeartbeatHub, Fuji'den az önce okundu",
+      sub: "HeartbeatHub, LOCKSTEP L1'den az önce okundu",
       device: "Cihaz",
       backs: "Bağlı kredi",
       seq: "Sıra no",
@@ -267,7 +267,7 @@ const COPY: Copy<{
     },
     avalanche: {
       heading: "Para C-Chain'de, telefonlar kendi zincirinde",
-      lede: "Yatırımcılar, USDC ve kredi defteri Avalanche C-Chain'de durur. Her gün sinyal gönderen bir milyon telefon ise bambaşka bir yük. Bu yüzden cihaz sözleşmeleri, kendi gas token'ı olan ve yalnızca izinli relayer'ların işlem gönderebildiği bir LOCKSTEP L1 üzerinde çalışacak şekilde tasarlandı. Avalanche'ın zincirler arası mesajlaşması (ICM), her ödemeyi havuzdan cihaz zincirine taşır.",
+      lede: "Yatırımcılar, USDC ve kredi defteri Avalanche C-Chain'de durur. Her gün sinyal gönderen bir milyon telefon ise bambaşka bir yük. Bu yüzden cihaz sözleşmeleri, gas'ı kendi token'ı STEP ile ödenen bir LOCKSTEP L1 üzerinde çalışıyor. Üretimde orada yalnızca izinli relayer'lar işlem gönderecek. Avalanche'ın zincirler arası mesajlaşması (ICM), her ödemeyi havuzdan cihaz zincirine taşır.",
       bullets: [
         ["P-256 precompile", " telefonun donanım imzasını zincirde doğrular."],
         ["Teleporter (ICM)", " ödeme, itiraz ve kapanış mesajlarını taşır."],
