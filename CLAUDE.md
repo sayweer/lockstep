@@ -84,7 +84,7 @@ No data wipe, ever; a lock is fully reversible.
 ## Mocks (declared)
 
 - Mobile money → USDC (a button sends test USDC; production: Kotani Pay / Fonbnk).
-- KYC provider (an admin sets tiers manually).
+- KYC provider (a demo button sets tier 1 for 7 days via `/api/kyc/demo`; an admin sets tier 2 manually).
 - Time scale in the demo profile (1 day = 30 s; contract parameter, same logic).
 - Repossessed device resale value (stress-test parameter).
 

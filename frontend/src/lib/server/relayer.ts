@@ -1,7 +1,7 @@
 import "server-only";
-import { BaseError, ContractFunctionRevertedError, createPublicClient, createWalletClient, http, isHex, type Hex } from "viem";
+import { BaseError, ContractFunctionRevertedError, createPublicClient, createWalletClient, fallback, http, isHex, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { chains } from "@/config/chain";
+import { chains, type ChainKey } from "@/config/chain";
 
 /**
  * Relayer for the phone, on the device chain. Android Keystore can only sign P-256, not secp256k1,
@@ -9,13 +9,14 @@ import { chains } from "@/config/chain";
  * The relayer cannot forge a heartbeat: HeartbeatHub verifies the device's P-256 signature
  * onchain. Enrollment needs the relayer's ENROLLER_ROLE (key attestation is checked
  * off-chain in production; in this demo the attestation chain is hashed, not validated: MOCK).
+ * On the money chain the same key holds KYC_ADMIN_ROLE for the self-serve demo KYC (MOCK).
  */
-export function relayerClients() {
+export function relayerClients(key: ChainKey = "device") {
   const pk = process.env.RELAYER_PRIVATE_KEY;
   if (!pk || !isHex(pk) || pk.length !== 66) throw new Error("RELAYER_PRIVATE_KEY is not configured");
   const account = privateKeyToAccount(pk as Hex);
-  const { chain, rpcUrl } = chains.device;
-  const transport = http(process.env.RELAYER_RPC_URL || rpcUrl);
+  const { chain, rpcUrl, rpcUrls } = chains[key];
+  const transport = key === "device" ? http(process.env.RELAYER_RPC_URL || rpcUrl) : fallback(rpcUrls.map((u) => http(u)));
   return {
     account,
     publicClient: createPublicClient({ chain, transport }),

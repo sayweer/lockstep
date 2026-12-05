@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { erc20Abi, maxUint256, type Address } from "viem";
+import { erc20Abi, maxUint256, type Address, type Hash } from "viem";
 import { useWriteContract } from "wagmi";
 import { faucetAbi } from "@/abi/Faucet";
 import { investorRegistryAbi } from "@/abi/InvestorRegistry";
@@ -46,6 +46,8 @@ const COPY: Copy<{
   validUntil: (date: string) => string;
   kycBody: [string, string, string];
   sendAddress: string;
+  selfVerify: string;
+  selfVerifyNote: string;
   usdcTitle: string;
   inWallet: string;
   faucet: [string, string, string];
@@ -83,15 +85,17 @@ const COPY: Copy<{
     tierNames: ["Not verified", "Tier 1: senior", "Tier 2: junior (qualified)"],
     tierN: (n) => `Tier ${n}`,
     kycTitle: "Your KYC tier",
-    kycMock: "KYC provider is mocked: an admin sets tiers in InvestorRegistry by hand. Production: a licensed KYC/KYB provider.",
+    kycMock: "KYC provider is mocked: the demo button gives any address tier 1 for 7 days; tier 2 is set by an admin. Production: a licensed KYC/KYB provider.",
     expired: "expired",
     validUntil: (date) => `Valid until ${date}`,
     kycBody: [
       "Senior needs tier 1, junior needs tier 2. Vault shares can only move between verified addresses (ERC-7943-style",
-      "). In this demo an admin sets the tier on",
+      "). Tiers are stored on",
       ".",
     ],
-    sendAddress: "Send this address to the team to be verified:",
+    sendAddress: "Tier 2 (junior) is set by the team. Send them this address:",
+    selfVerify: "Get demo KYC (tier 1)",
+    selfVerifyNote: "Mock KYC: our server sets tier 1 for 7 days on InvestorRegistry. No documents, no personal data.",
     usdcTitle: "Test USDC",
     inWallet: "USDC in your wallet",
     faucet: ["The pool uses the organisers' test USDC. Their faucet (", "contract", ") sends a fixed amount to each address once every 24 hours."],
@@ -138,15 +142,17 @@ const COPY: Copy<{
     tierNames: ["Doğrulanmadı", "Seviye 1: kıdemli", "Seviye 2: ast (nitelikli)"],
     tierN: (n) => `Seviye ${n}`,
     kycTitle: "KYC seviyeniz",
-    kycMock: "KYC sağlayıcısı simüle: seviyeleri InvestorRegistry'de bir yönetici elle belirler. Üretimde: lisanslı bir KYC/KYB sağlayıcısı.",
+    kycMock: "KYC sağlayıcısı simüle: demo butonu her adrese 7 günlük seviye 1 verir; seviye 2'yi bir yönetici belirler. Üretimde: lisanslı bir KYC/KYB sağlayıcısı.",
     expired: "süresi doldu",
     validUntil: (date) => `Geçerlilik: ${date} tarihine kadar`,
     kycBody: [
       "Kıdemli dilim seviye 1, ast dilim seviye 2 ister. Kasa payları yalnızca doğrulanmış adresler arasında aktarılabilir (ERC-7943 tarzı",
-      "). Bu demoda seviyeyi bir yönetici şurada belirler:",
+      "). Seviyeler şurada tutulur:",
       ".",
     ],
-    sendAddress: "Doğrulanmak için bu adresi ekibe gönderin:",
+    sendAddress: "Seviye 2'yi (ast) ekip verir. Bu adresi ekibe gönderin:",
+    selfVerify: "Demo KYC al (seviye 1)",
+    selfVerifyNote: "Simüle KYC: sunucumuz InvestorRegistry'de 7 günlük seviye 1 ayarlar. Belge yok, kişisel veri yok.",
     usdcTitle: "Test USDC",
     inWallet: "USDC cüzdanınızda",
     faucet: ["Havuz, organizatörlerin test USDC'sini kullanır. Musluk (", "sözleşme", ") her adrese 24 saatte bir sabit bir miktar gönderir."],
@@ -275,8 +281,17 @@ export default function InvestPage() {
   );
 }
 
+/** Asks the mock KYC route to set tier 1 for `address`; the route sends the transaction. */
+async function requestDemoKyc(address: Address): Promise<Hash> {
+  const res = await fetch("/api/kyc/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) });
+  const body = (await res.json().catch(() => ({}))) as { txHash?: Hash; error?: string };
+  if (!res.ok || !body.txHash) throw new Error(body.error ?? "Already verified.");
+  return body.txHash;
+}
+
 function KycPanel({ address, data }: { address?: Address; data?: InvestorData }) {
   const expired = data ? data.tier > 0 && data.expiry <= data.now : false;
+  const tx = useTx();
   const t = useCopy(COPY);
   return (
     <Panel title={t.kycTitle} aside={<MockBadge title={t.kycMock} />}>
@@ -295,6 +310,15 @@ function KycPanel({ address, data }: { address?: Address; data?: InvestorData })
             <ExtLink href={explorer.address(contracts.investorRegistry)}>InvestorRegistry</ExtLink>{t.kycBody[2]}
           </p>
           {(data.tier === 0 || expired) && address && (
+            <div className="mt-4">
+              <Button disabled={tx.busy} onClick={() => tx.run(t.selfVerify, () => requestDemoKyc(address))}>
+                {t.selfVerify}
+              </Button>
+              <p className="mt-2 text-sm text-muted">{t.selfVerifyNote}</p>
+              <TxStatus state={tx.state} />
+            </div>
+          )}
+          {(data.tier < 2 || expired) && address && (
             <p className="mt-3 flex flex-wrap items-center gap-1 rounded-md bg-sunken px-3 py-2 text-sm text-ink-2">
               {t.sendAddress} <span className="font-mono text-[13px]">{address}</span>
               <CopyButton value={address} />
