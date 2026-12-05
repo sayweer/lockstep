@@ -12,11 +12,11 @@
 | **Challenge / track** | Lending & Yield, Real-World Assets |
 | **Short description** | Pay-as-you-go phone lenders in emerging markets use a remote device lock as their only collateral, but the investors funding them cannot see whether the phones exist or whether the lock rules are applied. LOCKSTEP verifies a daily hardware-signed heartbeat from every financed phone with Avalanche's P-256 precompile, computes the lock level from rules fixed in a contract, and funds the loans from a senior/junior USDC pool whose loss waterfall is onchain. |
 | **Repository** | https://github.com/sayweer/lockstep |
-| **Live demo** | https://lockstep-omega.vercel.app/ (Vercel: data room, demo console and the phone relayer API `/api/relay/*`; reads Fuji directly) |
+| **Live demo** | https://lockstep-omega.vercel.app/ (Vercel: data room, demo console and the phone relayer API `/api/relay/*`; reads Fuji C-Chain and the LOCKSTEP L1 directly) |
 | **Demo video** | TODO (team): public link, 2.5 minutes at most |
 | **Pitch deck** | N/A |
-| **Network** | Avalanche Fuji (43113). Own L1 "LOCKSTEP Device Chain" (chain ID 202612) in progress, see section 3.3 |
-| **L1 bonus claimed** | No (not yet; claimed only if the L1 and ICM path run in the demo) |
+| **Network** | Money on Avalanche Fuji C-Chain (43113); device contracts on our own Fuji L1 "LOCKSTEP Device Chain" (chain ID 202612), connected over ICM. See section 3.3 |
+| **L1 bonus claimed** | Yes: device enrollment and P-256 heartbeats run on the L1, and payments on C-Chain unlock devices there over Teleporter (section 3.3) |
 | **Tech stack** | Solidity 0.8.28, Foundry, OpenZeppelin 5.7 (ERC-4626, P256), Avalanche P-256 precompile, Teleporter/ICM, Next.js, viem, wagmi |
 | **Team** | Seyit Ali Değirmen, Ali Andaç Erdaş, Barış, see [Team](#14-team) |
 | **Status** | Working end to end on Fuji C-Chain: tranche deposits, device enrollment, loan origination, P-256 heartbeat, lock ladder and repayment unlock are live and verified. Mobile money and KYC are mocked (section 13) |
@@ -29,25 +29,25 @@
 
 **What Avalanche does in this product:**
 - **Device heartbeats are verified natively.** Android Keystore only signs with the P-256 curve. Avalanche's precompile at `0x0100` verifies those signatures inside the contract for about 31k gas per call (measured on Fuji), so the phone's secure hardware signs directly into the loan book.
-- **Money and device traffic are separated.** Money lives on C-Chain, where USDC and investors are. Device traffic (millions of small writes at scale) is designed for an own Avalanche L1 with an allowlist, an operator-minted gas token and fixed fees. Payments on C-Chain unlock devices on the L1 through Teleporter (ICM).
+- **Money and device traffic are separated.** Money lives on C-Chain, where USDC and investors are. Device traffic (millions of small writes at scale) runs on our own Avalanche L1, which pays gas in an operator-minted token (STEP) under an operator-controlled fee schedule. Payments on C-Chain unlock devices on the L1 through Teleporter (ICM).
 
 **What you would lose on another EVM chain:**
 - The P-256 precompile also exists on some other chains, so that part alone is portable.
-- What is Avalanche-specific is the planned split into a permissioned device L1 that pays gas in its own token with a fixed fee model, talks to C-Chain liquidity over native ICM with no third-party bridge, and costs about 1.33 AVAX per validator per month.
+- What is Avalanche-specific is the split into a device L1 that pays gas in its own token with a fixed fee model, talks to C-Chain liquidity over native ICM with no third-party bridge, and costs about 1.33 AVAX per validator per month.
 
 | Partner | Product | What it does in your project | How central is it? |
 |---|---|---|---|
-| Avalanche | C-Chain (Fuji) | Hosts the pool, tranches, loan NFT and (fallback mode) the device contracts | Core |
+| Avalanche | C-Chain (Fuji) | Hosts the pool, tranches, loan NFT and the Teleporter notifier | Core |
 | Avalanche | P-256 precompile (ACP-204, `0x0100`) | Verifies hardware-signed phone heartbeats onchain | Core |
-| Avalanche | Teleporter / ICM | `TeleporterNotifier` and `LockRegistry.receiveTeleporterMessage` carry "paid" messages from C-Chain to the device L1 | Core for the L1 version (built and tested, not yet live) |
-| Avalanche | Own L1 (Subnet-EVM precompiles) | Planned device chain: TxAllowList, NativeMinter, FeeManager, RewardManager, Warp | Supporting (in progress) |
+| Avalanche | Teleporter / ICM | `TeleporterNotifier` and `LockRegistry.receiveTeleporterMessage` carry loan and "paid" messages from C-Chain to the device L1; an ICM relayer delivers them | Core |
+| Avalanche | Own L1 (Subnet-EVM precompiles) | Device chain: gas token STEP, NativeMinter, FeeManager, Warp; Teleporter predeployed; P-256 precompile | Core |
 | Avalanche | Avalanche MCP server | Docs, CLI and RPC lookups while building | Minor |
 
-**Bonus tasks attempted:** L1 bonus in progress (section 3.3). Claimed only if L1 transactions run in the demo.
+**Bonus tasks attempted:** L1 bonus (section 3.3).
 
 ## 3. Onchain deployments
 
-All contracts are deployed after kickoff, verified on Routescan/Snowtrace, and listed in [`deployments/fuji.json`](deployments/fuji.json) and `hackathon.json`.
+All contracts are deployed after kickoff and listed in [`deployments/fuji.json`](deployments/fuji.json) and `hackathon.json`. C-Chain contracts are verified on Routescan/Snowtrace. The L1 has no public block explorer; its contracts and transactions are checked over its RPC (commands in section 3.3).
 
 ### 3.1 Contracts
 
@@ -59,10 +59,14 @@ All contracts are deployed after kickoff, verified on Routescan/Snowtrace, and l
 | Avalanche Fuji | LoanNFT: ERC-721 per loan, restricted transfers | `0x0B96Da38b797730f3b621091cAE479f980633Bc1` | https://testnet.snowtrace.io/address/0x0B96Da38b797730f3b621091cAE479f980633Bc1 | Yes |
 | Avalanche Fuji | InvestorRegistry: KYC tiers and expiry | `0xF17Ee8E4BAB9d9c145f802C3554b06965A0f5860` | https://testnet.snowtrace.io/address/0xF17Ee8E4BAB9d9c145f802C3554b06965A0f5860 | Yes |
 | Avalanche Fuji | OriginatorRegistry: lenders, distributors, limits, price caps | `0x597a5020F28507eD2975b20Ce0402f576Cc7D94a` | https://testnet.snowtrace.io/address/0x597a5020F28507eD2975b20Ce0402f576Cc7D94a | Yes |
-| Avalanche Fuji | LocalNotifier: pool → LockRegistry on the same chain (L1 fallback) | `0xf434a34b388838405a5cf83a7922246A69a86b65` | https://testnet.snowtrace.io/address/0xf434a34b388838405a5cf83a7922246A69a86b65 | Yes |
-| Avalanche Fuji | DeviceRegistry: hardware P-256 keys, no double financing | `0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c` | https://testnet.snowtrace.io/address/0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c | Yes |
-| Avalanche Fuji | HeartbeatHub: P-256-verified heartbeats and lock receipts | `0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc` | https://testnet.snowtrace.io/address/0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc | Yes |
-| Avalanche Fuji | LockRegistry: lock levels, disputes, late unlocks, emergency unlock | `0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5` | https://testnet.snowtrace.io/address/0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5 | Yes |
+| Avalanche Fuji | LocalNotifier: pool → LockRegistry on the same chain (used before the L1; rollback path) | `0xf434a34b388838405a5cf83a7922246A69a86b65` | https://testnet.snowtrace.io/address/0xf434a34b388838405a5cf83a7922246A69a86b65 | Yes |
+| LOCKSTEP L1 (202612) | DeviceRegistry: hardware P-256 keys, no double financing | `0x4aE7Cb69E7492DaFD5bD2Aa891e2db2B3937a8aF` | https://lockstep-omega.vercel.app/l1/address/0x4aE7Cb69E7492DaFD5bD2Aa891e2db2B3937a8aF | No (no explorer on the L1; same source as the verified C-Chain copy below) |
+| LOCKSTEP L1 (202612) | HeartbeatHub: P-256-verified heartbeats and lock receipts | `0x808b1013eb6C17aac91424CfC3C9bB6C73439c8D` | https://lockstep-omega.vercel.app/l1/address/0x808b1013eb6C17aac91424CfC3C9bB6C73439c8D | No (as above) |
+| LOCKSTEP L1 (202612) | LockRegistry: lock levels, disputes, late unlocks, emergency unlock; Teleporter receiver | `0x4096ac6D3F2395dA29743eD238ACD91880E8b4f7` | https://lockstep-omega.vercel.app/l1/address/0x4096ac6D3F2395dA29743eD238ACD91880E8b4f7 | No (as above) |
+| Avalanche Fuji | TeleporterNotifier: pool → LockRegistry on the L1 over ICM (the pool's active notifier) | `0x8343Ca8a51A830d917b22c349e571fe8E4B27132` | https://testnet.snowtrace.io/address/0x8343Ca8a51A830d917b22c349e571fe8E4B27132 | Submitted to Routescan ("Pass - Verified"), not yet shown by its API |
+| Avalanche Fuji | (Retired) DeviceRegistry: C-Chain fallback copy, replaced by the L1 deployment; hardware P-256 keys, no double financing | `0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c` | https://testnet.snowtrace.io/address/0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c | Yes |
+| Avalanche Fuji | (Retired) HeartbeatHub: C-Chain fallback copy, replaced by the L1 deployment; P-256-verified heartbeats and lock receipts | `0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc` | https://testnet.snowtrace.io/address/0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc | Yes |
+| Avalanche Fuji | (Retired) LockRegistry: C-Chain fallback copy, replaced by the L1 deployment; lock levels, disputes, late unlocks, emergency unlock | `0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5` | https://testnet.snowtrace.io/address/0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5 | Yes |
 
 `LoanNFT` is created by the `LockstepPool` constructor, so its deploy transaction is the pool's deploy transaction.
 
@@ -83,19 +87,48 @@ The pool uses the organizers' Fuji test USDC `0x4B0a3494DfE605bEDD545c5c16e6282A
 | Device-signed P-256 heartbeat relayed through /api/relay/heartbeat | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xaf7bdb2b47eb848a19cab079567dbccbab2f01e6a3c9d65ca1b2b687eb8f5421 |
 | Anyone re-sends loan 2's state to the device chain (resync, repairs a lost notification) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xfd273670b8ac483ab211cd37761d76f384fa766fddea8948527f3b7d0df5101e |
 
+The rows above ran while the device contracts were on Fuji C-Chain (before the L1 was live). The same flow then ran with the device contracts on the L1, the pool's notifier switched to `TeleporterNotifier`, and every loan update and payment delivered to the L1 over ICM:
+
+| What happens | Network | Explorer link |
+|---|---|---|
+| Enroll device P-256 public key (software stand-in, no attestation) | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0x66957be1725f5093583aec569d4c2d966d1d2b901ff7981457ef188c3e727d8e |
+| Originate loan 3: 120 USDC phone paid straight to the distributor, DEMO lock profile | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x37c39473cffcc49a1a283ae48c57e984ee5c9c93b4f84576bb7d165b943bf81d |
+| Device heartbeat verified onchain by the P-256 precompile | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0x4a730258c918ec8ef2254c330ad5da594c32ab2eda35272abb559b0cf77e1c7f |
+| Borrower pays the amount due; lock level 3 -> 0 (Unlocked) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xad1d2b4873af68623f618811dd05b0e03bc4ba89cc8cfe24b06f32526157b5c0 |
+| Relayer enrolls a second device key through /api/relay/enroll | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0xda8a366b7a4eb36773e7be097fe41b64d8e574e6846114966abf1d5c99dd9a5c |
+| Originate loan 4 on the KE-PAYGO profile (daily instalments, partial lock after 3 days, full after 7) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xfc693715c8e8f209694685d66f4c9766ac913d30e181dce8e11eaef5f17d3772 |
+| Device-signed P-256 heartbeat relayed through /api/relay/heartbeat | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0x3a884a5d917dd501ffd0d79bc9f08ee43bf471ffb01770b190f07ab1fd8baf2e |
+| Anyone re-sends loan 4's state to the device chain (resync, repairs a lost notification) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x2e3100ba232ea6ba02eb4d62ecdfaa83ddb1f510845e3173b042300f8d36246e |
+
+In the L1 run, loan 3's lock level on the L1 moved 0 → 1 → 2 → 3, and the C-Chain repayment brought it back to 0 once the ICM relayer delivered the message.
+
 Between the heartbeat and the repayment, `LockRegistry.lockLevel(1)` moved 0 → 1 → 2 → 3 as the DEMO profile's time steps passed (1 day = 30 seconds). The full run log comes from [`frontend/scripts/demo-flow.mjs`](frontend/scripts/demo-flow.mjs).
 
 ### 3.3 Own Avalanche L1
 
-N/A for now: the device contracts currently run on Fuji C-Chain (fallback mode). The L1 is being set up from [`docs/l1/`](docs/l1/), with the go/no-go on 4 Dec at 18:00. This section and the L1 bonus are filled in only if L1 transactions run in the demo.
+The device contracts (`DeviceRegistry`, `HeartbeatHub`, `LockRegistry`) run on our own Fuji L1. The pool on C-Chain reaches them through `TeleporterNotifier` and an ICM relayer we run (C-Chain → L1).
 
 | | |
 |---|---|
-| **Name / chain ID** | LOCKSTEP Device Chain / 202612 (planned) |
-| **RPC URL** | N/A until the validator is live |
-| **Explorer** | N/A until the validator is live |
-| **Gas token, validators, allowlists** | STEP (operator-minted via NativeMinter); validator on a team VPS; TxAllowList for relayers and lenders, ContractDeployerAllowList for the operator multisig |
-| **Why not C-Chain** | Device heartbeats are high-frequency writes from enrolled phones. Our L1 allowlists who can transact (TxAllowList), pays gas in an operator-minted token instead of AVAX (NativeMinter + RewardManager), fixes fees (FeeManager) and keeps device telemetry off the public C-Chain. Money stays on C-Chain; payments unlock devices via ICM. |
+| **Name / chain ID** | LOCKSTEP Device Chain / 202612 |
+| **Subnet ID** | `KxCewgKF949Ma7mGYZzREAXbPJofRcKcA4T5LLWExbfLSgK4L` |
+| **Blockchain ID** | `2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv` (hex `0xbd3a0caefd4d787a580b50b749fb52414ac9b67aaf4c073ce88f3c800c7f3d52`) |
+| **ConvertSubnetToL1Tx** | `2XE99JbkQePy9GBbqanjPpfDNwZ6EhSMKRYnpBQUCX69KNKvFm` (validator manager address `0xfacade…0000` on the L1) |
+| **RPC URL** | https://handprint-wrist-entrench.ngrok-free.dev/ext/bc/2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv/rpc |
+| **Explorer** | No public EVM block explorer exists for the L1, so the live demo includes a small viewer that reads the L1 RPC: https://lockstep-omega.vercel.app/l1/tx/&lt;hash&gt;, /address/&lt;address&gt;, /block/&lt;n&gt;. Subnet and chain on the P-Chain: https://subnets-test.avax.network/subnets/KxCewgKF949Ma7mGYZzREAXbPJofRcKcA4T5LLWExbfLSgK4L. The same data can be checked with `cast` (below) |
+| **Gas token, validators, precompiles** | STEP (18 decimals), minted by the operator (NativeMinter) under an operator fee schedule (FeeManager); Warp with `requirePrimaryNetworkSigners`, so C-Chain messages are verified against Primary Network signatures; TeleporterMessenger v1 predeployed; P-256 precompile active. One PoA validator: AvalancheGo 1.15.3 (Subnet-EVM) in Docker on a team laptop, P-Chain-only sync. Tx and deployer allowlists are **not** enabled in this demo genesis |
+| **Why not C-Chain** | Device heartbeats and lock receipts are frequent, tiny writes from many phones. On our own L1 they pay gas in STEP, which the operator mints, instead of AVAX bought by the lender, under a fee schedule the operator controls, and device telemetry stays off the public C-Chain. In production the L1 would also allowlist who may transact (relayers and lenders). Money stays on C-Chain with USDC and investors; a payment there unlocks the phone on the L1 over native ICM, with no third-party bridge. |
+
+**Check it yourself (any machine with Foundry):**
+
+```bash
+L1=https://handprint-wrist-entrench.ngrok-free.dev/ext/bc/2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv/rpc
+cast chain-id --rpc-url $L1                       # 202612
+cast code 0x4096ac6D3F2395dA29743eD238ACD91880E8b4f7 --rpc-url $L1 | head -c 20   # LockRegistry has code
+cast receipt 0x4a730258c918ec8ef2254c330ad5da594c32ab2eda35272abb559b0cf77e1c7f --rpc-url $L1 status   # P-256 heartbeat: 1 (success)
+```
+
+**Limits we say out loud:** the RPC is served from a laptop through an ngrok tunnel, so it is up while that laptop is online (we keep it on through judging). The validator manager contract was not initialized: the validator set is the one fixed at conversion, which is enough for one validator. Only the C-Chain → L1 ICM direction is relayed; the product does not need L1 → C-Chain messages.
 
 ## 4. Built at the event
 
@@ -152,7 +185,7 @@ The rule we design to: our total fee must be smaller than the lender's funding s
 1. Open the live demo. The **Story** page needs no wallet: scroll through one loan (key in the phone's chip, signed heartbeat, the lock ladder 0 → 3, payment, unlock, investor view). Every step links to the Fuji transaction that performed it, and the hero shows the latest heartbeat the chain accepted.
 2. **Pool:** live pool value, senior and junior values, NAV, the junior buffer, "fresh collateral" (devices with a heartbeat in the last 24h) and the stress-test slider. At a 40% default rate the junior tranche absorbs the loss and the senior tranche stays whole.
 3. **Devices:** every enrolled device, a 24-hour heartbeat trace per device and each P-256-verified heartbeat, linked to Snowtrace.
-4. **Borrower:** enter loan `1` to see `paidUntil`, the live lock level and the phone simulator. Connect MetaMask or Core on Fuji (test AVAX: https://build.avax.network/console/primary-network/faucet); if the loan is overdue, "Pay" sends test USDC. This stands in for mobile money and is marked as a mock. The lock level drops to 0.
+4. **Borrower:** enter loan `3` (the L1 demo loan) to see `paidUntil`, the live lock level and the phone simulator. Connect MetaMask or Core on Fuji (test AVAX: https://build.avax.network/console/primary-network/faucet); if the loan is overdue, "Pay" sends test USDC. This stands in for mobile money and is marked as a mock. The lock level drops to 0.
 5. **Invest:** "Get test USDC" claims from the hackathon faucet. Depositing needs a KYC tier; in the demo an admin sets tiers, which is mocked.
 
 To replay the full onchain flow from a terminal, see `frontend/scripts/demo-flow.mjs` (section 11).
@@ -164,7 +197,7 @@ flowchart LR
     Phone([Android phone<br/>Keystore P-256]) -- signed heartbeat --> Relayer[Relayer]
     Relayer --> Hub[HeartbeatHub<br/>P-256 precompile 0x0100]
     Phone -- polls lockLevel + paidUntil --> Locks
-    subgraph DeviceChain[Device chain: own L1 planned, Fuji C-Chain today]
+    subgraph DeviceChain[Device chain: LOCKSTEP L1, chain ID 202612]
       DevReg[DeviceRegistry]
       Hub
       Locks[LockRegistry]
@@ -181,7 +214,7 @@ flowchart LR
     Frontend --> Senior
     Frontend --> Junior
     Borrower([Borrower / mobile money]) -- repay USDC --> Pool
-    Pool -- LocalNotifier today, TeleporterNotifier over ICM on the L1 --> Locks
+    Pool -- TeleporterNotifier over ICM --> Locks
     Locks --> DevReg
     Hub --> Locks
 ```
@@ -208,7 +241,7 @@ flowchart LR
 
 **Design decisions:**
 1. **Lock level is computed, never stored**, from time, `paidUntil` and an immutable per-loan profile. No admin action can lock a paid-up device or skip a step.
-2. **One wire format for two transports.** The pool talks to the device chain through a notifier adapter, so the same contracts run on Fuji C-Chain today and on our L1 over ICM by switching the notifier.
+2. **One wire format for two transports.** The pool talks to the device chain through a notifier adapter, so the same contracts ran on Fuji C-Chain first and now run on our L1 over ICM; switching was one `setNotifier` call.
 3. **No price oracle.** Values are USDC-denominated and computed from onchain payments. Delinquency is measured with the money chain's `block.timestamp`, never the phone's clock.
 
 ### 8.1 Security and risks
@@ -242,7 +275,7 @@ flowchart LR
 | Backend / indexing | None (frontend reads events with `getLogs`) | Fewer moving parts for a live demo |
 | Oracles / data | None | USDC-denominated, payment-based metrics; no price feed needed |
 | AI / ML | N/A | The product has no AI component |
-| Blockchain | Avalanche Fuji C-Chain, P-256 precompile, Teleporter/ICM, Subnet-EVM L1 (planned) | Native hardware-signature verification and a cheap permissioned device chain bridged to C-Chain liquidity |
+| Blockchain | Avalanche Fuji C-Chain, P-256 precompile, Teleporter/ICM, own Subnet-EVM L1 | Native hardware-signature verification and a cheap permissioned device chain bridged to C-Chain liquidity |
 
 ## 10. AI and agents
 
@@ -322,9 +355,9 @@ cd ../frontend && npm install && npm run dev
 | NAV, loss waterfall, default and recovery | ✅ Working | Tested; default needs 90+ real days, so it is not shown live |
 | Story page (landing) | ✅ Working | Scroll-driven walkthrough of one loan with each step linked to its Fuji transaction; the hero re-checks the latest heartbeat's signature against the P-256 precompile from the visitor's browser (`eth_call` to `0x0100`, returns `…01`); an interactive lock-rule playground reads the lock profiles from `LockRegistry` |
 | Data room, demo console and relayer API | ✅ Working | Live at https://lockstep-omega.vercel.app/; the relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) is tested on Fuji: a signed heartbeat was relayed (tx `0xaf7bdb2b47eb848a19cab079567dbccbab2f01e6a3c9d65ca1b2b687eb8f5421`); a tampered signature, a device without a loan, a missing relay token and a repeat within 10 s were rejected |
-| Own L1 + Teleporter (ICM) path | 🟡 Partial | Contracts built and tested; L1 setup kit in `docs/l1/`; not live yet |
+| Own L1 + Teleporter (ICM) path | ✅ Working | Device contracts live on the LOCKSTEP L1; C-Chain payments unlock devices there over ICM (section 3.2, L1 run). RPC served from a laptop, see the limits in section 3.3 |
 | Android Device Owner app | 🟡 Partial | Built (`android/`, 23 unit tests, heartbeat bytes match the contract digest); kiosk and emergency-call behaviour still to be tested on the real phone |
-| Phone relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) | ✅ Working | Tested against Fuji: enrollment and a P-256 heartbeat relayed, bad signature rejected; needs a server deploy for the phone |
+| Phone relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) | ✅ Working | Tested against Fuji: enrollment and a P-256 heartbeat relayed, bad signature rejected; deployed on Vercel at `/api/relay/*` and sends to the L1 |
 | Mobile money → USDC | 🧪 Mocked | The borrower pays test USDC directly; production would use Kotani Pay or Fonbnk |
 | KYC provider | 🧪 Mocked | An admin sets investor tiers manually |
 | Time scale | 🧪 Mocked | DEMO profile uses 1 day = 30 s; same contract logic as real profiles (KE-PAYGO, IN-RBI) |
