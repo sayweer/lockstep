@@ -14,14 +14,15 @@
       "chainId": 202612,
       "name": "LOCKSTEP Device Chain (Avalanche L1)",
       "rpcUrl": "https://handprint-wrist-entrench.ngrok-free.dev/ext/bc/2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv/rpc",
-      "explorer": "https://subnets-test.avax.network/l1/2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv",
+      "explorer": "/l1",
       "logsApi": null,
       "deploymentBlock": 0,
       "subnetId": "KxCewgKF949Ma7mGYZzREAXbPJofRcKcA4T5LLWExbfLSgK4L",
       "blockchainId": "2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv",
       "blockchainIdHex": "0xbd3a0caefd4d787a580b50b749fb52414ac9b67aaf4c073ce88f3c800c7f3d52",
       "gasToken": "STEP",
-      "convertToL1Tx": "2XE99JbkQePy9GBbqanjPpfDNwZ6EhSMKRYnpBQUCX69KNKvFm"
+      "convertToL1Tx": "2XE99JbkQePy9GBbqanjPpfDNwZ6EhSMKRYnpBQUCX69KNKvFm",
+      "multicall3": "0xcA11bde05977b3631167028862bE2a173976CA11"
     }
   },
   "usdc": "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a",
@@ -134,7 +135,7 @@
     }
   ],
   "demoDevice": {
-    "deviceIdNote": "software P-256 stand-in key for the phone, enrolled without attestation",
+    "deviceIdNote": "software P-256 stand-in key for the phone, enrolled on the L1 without attestation (demo-flow L1 run)",
     "deviceId": "0x7c2cb93632ae68a7e03a0e99a4c19b2622d36a743dfa39e781c2a1d0b066775b",
     "loanId": 3
   },
