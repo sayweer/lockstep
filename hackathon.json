@@ -17,13 +17,13 @@
     },
     {
       "name": "Ali Andaç Erdaş",
-      "github": "TODO",
-      "role": "Contracts, Android app, data room, README"
+      "github": "aliandacerdass",
+      "role": "Contracts, Android app, data room, README, demo video"
     },
     {
       "name": "Barış",
-      "github": "TODO",
-      "role": "Phone setup, demo video, pitch and Q&A"
+      "github": "barisyzici",
+      "role": "Phone setup, pitch and Q&A"
     }
   ],
   "links": {
@@ -129,7 +129,7 @@
       "chainId": 43113,
       "address": "0x8343Ca8a51A830d917b22c349e571fe8E4B27132",
       "deployTx": "0xc0d37534be533c33b06f14ce048631ba11eb0786bc935f484b0815ec82bf0b90",
-      "verified": false
+      "verified": true
     },
     {
       "name": "DeviceRegistry (retired C-Chain fallback)",
@@ -246,6 +246,31 @@
       "what": "Anyone re-sends loan 4's state to the device chain (resync, repairs a lost notification)",
       "chainId": 43113,
       "txHash": "0x2e3100ba232ea6ba02eb4d62ecdfaa83ddb1f510845e3173b042300f8d36246e"
+    },
+    {
+      "what": "Real phone (Realme C55, Android 15): P-256 key generated in the phone's TEE, enrolled through /api/relay/enroll",
+      "chainId": 202612,
+      "txHash": "0x9891f41504f767106ea174cb3d07351426285bc81ff98328321dc9ce8b2a1165"
+    },
+    {
+      "what": "Originate loan 5 for the real phone, DEMO lock profile; ICM delivers it to the L1",
+      "chainId": 43113,
+      "txHash": "0x6726cdaf92b65cc3170c8217f21aee6449a299ade33d29c0e76ed15cf7972d5c"
+    },
+    {
+      "what": "Pay loan 5 while the phone is in full restriction (kiosk); the L1 lock level drops to 0 about 4 s later",
+      "chainId": 43113,
+      "txHash": "0xa1d8f91fbb745b96730615bd88bc482ec75c582d9666cbd37ba9ba739646d89a"
+    },
+    {
+      "what": "Originate loan 6 for the same phone (retest after the Realme lock-task fix)",
+      "chainId": 43113,
+      "txHash": "0x3614d5012812596a75b47e127b193984163833fe3a5c0d1532101e4c21834883"
+    },
+    {
+      "what": "Pay loan 6 at lock level 3; the phone leaves kiosk mode 4 s after the payment was sent",
+      "chainId": 43113,
+      "txHash": "0xd5757ddf14eb78f9255c89e5829a2a837d474e450c827aa9c34a0d9ed905d50e"
     }
   ],
   "mocked": [

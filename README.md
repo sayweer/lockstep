@@ -19,7 +19,7 @@
 | **L1 bonus claimed** | Yes: device enrollment and P-256 heartbeats run on the L1, and payments on C-Chain unlock devices there over Teleporter (section 3.3) |
 | **Tech stack** | Solidity 0.8.28, Foundry, OpenZeppelin 5.7 (ERC-4626, P256), Avalanche P-256 precompile, Teleporter/ICM, Next.js, viem, wagmi |
 | **Team** | Seyit Ali Değirmen, Ali Andaç Erdaş, Barış, see [Team](#14-team) |
-| **Status** | Working end to end on Fuji C-Chain: tranche deposits, device enrollment, loan origination, P-256 heartbeat, lock ladder and repayment unlock are live and verified. Mobile money and KYC are mocked (section 13) |
+| **Status** | Working end to end across Fuji C-Chain (money) and the LOCKSTEP L1 (devices): tranche deposits, loan origination and repayment on C-Chain; device enrollment, P-256 heartbeats and the lock ladder on the L1; a C-Chain payment unlocks the device on the L1 over ICM. Mobile money and KYC are mocked (section 13) |
 
 ## 2. Event partner technologies
 
@@ -63,7 +63,7 @@ All contracts are deployed after kickoff and listed in [`deployments/fuji.json`]
 | LOCKSTEP L1 (202612) | DeviceRegistry: hardware P-256 keys, no double financing | `0x4aE7Cb69E7492DaFD5bD2Aa891e2db2B3937a8aF` | https://lockstep-omega.vercel.app/l1/address/0x4aE7Cb69E7492DaFD5bD2Aa891e2db2B3937a8aF | No (no explorer on the L1; same source as the verified C-Chain copy below) |
 | LOCKSTEP L1 (202612) | HeartbeatHub: P-256-verified heartbeats and lock receipts | `0x808b1013eb6C17aac91424CfC3C9bB6C73439c8D` | https://lockstep-omega.vercel.app/l1/address/0x808b1013eb6C17aac91424CfC3C9bB6C73439c8D | No (as above) |
 | LOCKSTEP L1 (202612) | LockRegistry: lock levels, disputes, late unlocks, emergency unlock; Teleporter receiver | `0x4096ac6D3F2395dA29743eD238ACD91880E8b4f7` | https://lockstep-omega.vercel.app/l1/address/0x4096ac6D3F2395dA29743eD238ACD91880E8b4f7 | No (as above) |
-| Avalanche Fuji | TeleporterNotifier: pool → LockRegistry on the L1 over ICM (the pool's active notifier) | `0x8343Ca8a51A830d917b22c349e571fe8E4B27132` | https://testnet.snowtrace.io/address/0x8343Ca8a51A830d917b22c349e571fe8E4B27132 | Submitted to Routescan ("Pass - Verified"), not yet shown by its API |
+| Avalanche Fuji | TeleporterNotifier: pool → LockRegistry on the L1 over ICM (the pool's active notifier) | `0x8343Ca8a51A830d917b22c349e571fe8E4B27132` | https://testnet.snowtrace.io/address/0x8343Ca8a51A830d917b22c349e571fe8E4B27132 | Yes |
 | Avalanche Fuji | (Retired) DeviceRegistry: C-Chain fallback copy, replaced by the L1 deployment; hardware P-256 keys, no double financing | `0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c` | https://testnet.snowtrace.io/address/0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c | Yes |
 | Avalanche Fuji | (Retired) HeartbeatHub: C-Chain fallback copy, replaced by the L1 deployment; P-256-verified heartbeats and lock receipts | `0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc` | https://testnet.snowtrace.io/address/0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc | Yes |
 | Avalanche Fuji | (Retired) LockRegistry: C-Chain fallback copy, replaced by the L1 deployment; lock levels, disputes, late unlocks, emergency unlock | `0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5` | https://testnet.snowtrace.io/address/0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5 | Yes |
@@ -99,6 +99,16 @@ The rows above ran while the device contracts were on Fuji C-Chain (before the L
 | Originate loan 4 on the KE-PAYGO profile (daily instalments, partial lock after 3 days, full after 7) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xfc693715c8e8f209694685d66f4c9766ac913d30e181dce8e11eaef5f17d3772 |
 | Device-signed P-256 heartbeat relayed through /api/relay/heartbeat | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0x3a884a5d917dd501ffd0d79bc9f08ee43bf471ffb01770b190f07ab1fd8baf2e |
 | Anyone re-sends loan 4's state to the device chain (resync, repairs a lost notification) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x2e3100ba232ea6ba02eb4d62ecdfaa83ddb1f510845e3173b042300f8d36246e |
+
+**Real phone test (5 Dec, at the venue):** the Android app on a Realme C55 ran as Device Owner against the L1. Lock level 3 put the phone in kiosk mode, the Emergency call button opened the dialer with 112, and a C-Chain payment unlocked it.
+
+| What happens | Network | Explorer link |
+|---|---|---|
+| Real phone (Realme C55, Android 15): P-256 key generated in the phone's TEE, enrolled through /api/relay/enroll | LOCKSTEP L1 (202612) | https://lockstep-omega.vercel.app/l1/tx/0x9891f41504f767106ea174cb3d07351426285bc81ff98328321dc9ce8b2a1165 |
+| Originate loan 5 for the real phone, DEMO lock profile; ICM delivers it to the L1 | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x6726cdaf92b65cc3170c8217f21aee6449a299ade33d29c0e76ed15cf7972d5c |
+| Pay loan 5 while the phone is in full restriction (kiosk); the L1 lock level drops to 0 about 4 s later | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xa1d8f91fbb745b96730615bd88bc482ec75c582d9666cbd37ba9ba739646d89a |
+| Originate loan 6 for the same phone (retest after the Realme lock-task fix) | Avalanche Fuji | https://testnet.snowtrace.io/tx/0x3614d5012812596a75b47e127b193984163833fe3a5c0d1532101e4c21834883 |
+| Pay loan 6 at lock level 3; the phone leaves kiosk mode 4 s after the payment was sent | Avalanche Fuji | https://testnet.snowtrace.io/tx/0xd5757ddf14eb78f9255c89e5829a2a837d474e450c827aa9c34a0d9ed905d50e |
 
 In the L1 run, loan 3's lock level on the L1 moved 0 → 1 → 2 → 3, and the C-Chain repayment brought it back to 0 once the ICM relayer delivered the message.
 
@@ -349,14 +359,14 @@ cd ../frontend && npm install && npm run dev
 |---|---|---|
 | Senior/junior ERC-4626 tranches, KYC-gated, subordination | ✅ Working | Live on Fuji |
 | Loan origination paid to the distributor, cost caps, one loan per device | ✅ Working | Live on Fuji |
-| P-256 heartbeat verified onchain | ✅ Working | Live on Fuji via precompile `0x0100` |
-| Lock ladder from immutable per-loan profiles, repay → unlock | ✅ Working | Live on Fuji (DEMO profile: 1 day = 30 s) |
+| P-256 heartbeat verified onchain | ✅ Working | Live on the L1 via precompile `0x0100` (earlier on Fuji C-Chain) |
+| Lock ladder from immutable per-loan profiles, repay → unlock | ✅ Working | Lock ladder on the L1, repayment on Fuji C-Chain, unlock delivered over ICM (DEMO profile: 1 day = 30 s) |
 | Disputes, late-unlock record, unlock-only emergency role | ✅ Working | Tested; available on Fuji |
 | NAV, loss waterfall, default and recovery | ✅ Working | Tested; default needs 90+ real days, so it is not shown live |
 | Story page (landing) | ✅ Working | Scroll-driven walkthrough of one loan with each step linked to its Fuji transaction; the hero re-checks the latest heartbeat's signature against the P-256 precompile from the visitor's browser (`eth_call` to `0x0100`, returns `…01`); an interactive lock-rule playground reads the lock profiles from `LockRegistry` |
 | Data room, demo console and relayer API | ✅ Working | Live at https://lockstep-omega.vercel.app/; the relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) is tested on Fuji: a signed heartbeat was relayed (tx `0xaf7bdb2b47eb848a19cab079567dbccbab2f01e6a3c9d65ca1b2b687eb8f5421`); a tampered signature, a device without a loan, a missing relay token and a repeat within 10 s were rejected |
 | Own L1 + Teleporter (ICM) path | ✅ Working | Device contracts live on the LOCKSTEP L1; C-Chain payments unlock devices there over ICM (section 3.2, L1 run). RPC served from a laptop, see the limits in section 3.3 |
-| Android Device Owner app | 🟡 Partial | Built (`android/`, 23 unit tests, heartbeat bytes match the contract digest); kiosk and emergency-call behaviour still to be tested on the real phone |
+| Android Device Owner app | ✅ Working | Built (`android/`, unit tests, heartbeat bytes match the contract digest). Tested on a Realme C55 (Android 15) as Device Owner: TEE-backed key enrolled on the L1, lock levels 1 → 3 with kiosk at level 3, Emergency call opens the dialer with 112, the phone leaves kiosk mode about 4 s after a C-Chain payment. Realme needed one fix: leaving lock task by clearing the allowlist instead of relying on `stopLockTask()` |
 | Phone relayer (`/api/relay/enroll`, `/api/relay/heartbeat`) | ✅ Working | Tested against Fuji: enrollment and a P-256 heartbeat relayed, bad signature rejected; deployed on Vercel at `/api/relay/*` and sends to the L1 |
 | Mobile money → USDC | 🧪 Mocked | The borrower pays test USDC directly; production would use Kotani Pay or Fonbnk |
 | KYC provider | 🧪 Mocked | An admin sets investor tiers manually |
@@ -383,8 +393,8 @@ cd ../frontend && npm install && npm run dev
 | Name | Role in this project | GitHub | Contact (X / LinkedIn) |
 |---|---|---|---|
 | Seyit Ali Değirmen | Lead: contracts, Avalanche L1 and ICM, deployment | [sayweer](https://github.com/sayweer) | N/A |
-| Ali Andaç Erdaş | Contracts, Android app, data room, README | TODO (team): GitHub handle | TODO (team) |
-| Barış | Phone setup, demo video, pitch and Q&A | TODO (team): GitHub handle | TODO (team) |
+| Ali Andaç Erdaş | Contracts, Android app, data room, README, demo video | [aliandacerdass](https://github.com/aliandacerdass) | N/A |
+| Barış | Phone setup, pitch and Q&A | [barisyzici](https://github.com/barisyzici) | N/A |
 
 **After the hackathon:** yes. We plan to run a testnet pilot with a Kenyan PAYGo distributor and apply for Team1 grants.
 
