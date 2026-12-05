@@ -11,13 +11,17 @@
       "deploymentBlock": 62082315
     },
     "device": {
-      "chainId": 43113,
-      "name": "Avalanche Fuji C-Chain",
-      "rpcUrl": "https://api.avax-test.network/ext/bc/C/rpc",
-      "explorer": "https://testnet.snowtrace.io",
-      "logsApi": "https://api.routescan.io/v2/network/testnet/evm/43113/etherscan/api",
-      "multicall3": "0xcA11bde05977b3631167028862bE2a173976CA11",
-      "deploymentBlock": 62082315
+      "chainId": 202612,
+      "name": "LOCKSTEP Device Chain (Avalanche L1)",
+      "rpcUrl": "https://handprint-wrist-entrench.ngrok-free.dev/ext/bc/2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv/rpc",
+      "explorer": "https://subnets-test.avax.network/l1/2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv",
+      "logsApi": null,
+      "deploymentBlock": 0,
+      "subnetId": "KxCewgKF949Ma7mGYZzREAXbPJofRcKcA4T5LLWExbfLSgK4L",
+      "blockchainId": "2SLYXP4L4UBS1SNYSHfayzj59ybhp8jqpyqutQ1eTdhSGdW2uv",
+      "blockchainIdHex": "0xbd3a0caefd4d787a580b50b749fb52414ac9b67aaf4c073ce88f3c800c7f3d52",
+      "gasToken": "STEP",
+      "convertToL1Tx": "2XE99JbkQePy9GBbqanjPpfDNwZ6EhSMKRYnpBQUCX69KNKvFm"
     }
   },
   "usdc": "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a",
@@ -27,23 +31,23 @@
     {
       "name": "DeviceRegistry",
       "chain": "device",
-      "role": "Device chain: enrolls hardware P-256 keys, blocks double financing",
-      "address": "0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c",
-      "deployTx": "0x0481e7c8212158c8b4fda284725b72310f6b3ba7f72e020c0c930e98e165a9ed"
+      "role": "Device chain (L1): enrolls hardware P-256 keys, blocks double financing",
+      "address": "0x4aE7Cb69E7492DaFD5bD2Aa891e2db2B3937a8aF",
+      "deployTx": "0xed15e018cfadec4a9bf4b00a70aa2232efd97ef3dfd3fb77668d27e4b916ad4e"
     },
     {
       "name": "HeartbeatHub",
       "chain": "device",
-      "role": "Device chain: verifies P-256 phone heartbeats and lock receipts (precompile 0x0100)",
-      "address": "0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc",
-      "deployTx": "0x63dc351bd284eddfa71f4ea709bde189689350c75ec2051b2aca11939e8464c6"
+      "role": "Device chain (L1): verifies P-256 phone heartbeats and lock receipts (precompile 0x0100)",
+      "address": "0x808b1013eb6C17aac91424CfC3C9bB6C73439c8D",
+      "deployTx": "0x400826d5f4947de79e2214dbfe201eddae12cd2bbcd83cae845557e8ae3527f0"
     },
     {
       "name": "LockRegistry",
       "chain": "device",
-      "role": "Device chain: receives pool notifications, computes lock levels, disputes, late unlocks, unlock-only emergency role",
-      "address": "0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5",
-      "deployTx": "0x1af4f419d8c0f4d6c8cf807fa5d260a1298fdf75be8b5a59241a26ce07ba0a58"
+      "role": "Device chain (L1): receives pool notifications, computes lock levels, disputes, late unlocks, unlock-only emergency role",
+      "address": "0x4096ac6D3F2395dA29743eD238ACD91880E8b4f7",
+      "deployTx": "0xba8e419677dded5d6ed3b2ae23115583ac4696d08b93379a2e8c9bd978205b3c"
     },
     {
       "name": "InvestorRegistry",
@@ -93,24 +97,46 @@
       "role": "Same-chain notifier from pool to LockRegistry (L1 fallback mode)",
       "address": "0xf434a34b388838405a5cf83a7922246A69a86b65",
       "deployTx": "0x7ebdfa64b8e5b8e49785810f2c1ae8f3402c7956f0e75b6c2b3b9827b3146dc1"
+    },
+    {
+      "name": "TeleporterNotifier",
+      "chain": "money",
+      "role": "Money chain: sends loan and payment updates from the pool to the L1 LockRegistry over Teleporter (ICM)",
+      "address": "0x8343Ca8a51A830d917b22c349e571fe8E4B27132",
+      "deployTx": "0xc0d37534be533c33b06f14ce048631ba11eb0786bc935f484b0815ec82bf0b90"
     }
   ],
   "wiring": [
     {
       "what": "LockRegistry.setLocalNotifier(LocalNotifier,true)",
-      "chain": "device",
+      "chain": "money",
       "txHash": "0xce4be3b037e7c80c3022da2025ede4edb5ea88c7bb06cd6ceede8d4c57269bf5"
     },
     {
       "what": "DeviceRegistry.grantRole(ENROLLER_ROLE, relayer)",
-      "chain": "device",
+      "chain": "money",
       "txHash": "0x3f8c9f832f211ec36462e8c60ac969801b6ef135fe15bfb099c9020129709acf"
+    },
+    {
+      "what": "DeviceRegistry.grantRole(ENROLLER_ROLE, relayer) on the L1",
+      "chain": "device",
+      "txHash": "0x33e38bf93ac7b4d2134c075eb53d321b8debdf60bb8b5cdb4fb6a8d7f0996bf0"
+    },
+    {
+      "what": "LockstepPool.setNotifier(TeleporterNotifier)",
+      "chain": "money",
+      "txHash": "0xbcb4a6a2ecb2ca13c0579aa3233bda30f79f9f1f4e74b7efbcf5d854d09e91ed"
+    },
+    {
+      "what": "LockRegistry.setRemote(C-Chain blockchain ID, TeleporterNotifier) on the L1",
+      "chain": "device",
+      "txHash": "0x70e217826c5bf735111bacf626493b0da8b89c33f6a9ab0bd6d5561872a8ac14"
     }
   ],
   "demoDevice": {
     "deviceIdNote": "software P-256 stand-in key for the phone, enrolled without attestation",
-    "deviceId": "0xf807ac69b395a8729e1bdc77d7c85eb46456cfe0973d0d23fae67409f2d6daeb",
-    "loanId": 1
+    "deviceId": "0x7c2cb93632ae68a7e03a0e99a4c19b2622d36a743dfa39e781c2a1d0b066775b",
+    "loanId": 3
   },
   "demoTransactions": [
     {
@@ -125,7 +151,7 @@
     },
     {
       "what": "Enroll device P-256 public key (software stand-in, no attestation)",
-      "chain": "device",
+      "chain": "money",
       "txHash": "0xe9685c9747e074010ea485df895c26ea6af6b96abc6afb63bcf09c9aeb7d3e98"
     },
     {
@@ -135,7 +161,7 @@
     },
     {
       "what": "Device heartbeat verified onchain by the P-256 precompile",
-      "chain": "device",
+      "chain": "money",
       "txHash": "0xe78a1925daacfd46fadbe1267a5b15881fb17564c78d2ce7ce8048320d5e881a"
     },
     {
@@ -145,7 +171,7 @@
     },
     {
       "what": "Relayer enrolls a second device key through /api/relay/enroll",
-      "chain": "device",
+      "chain": "money",
       "txHash": "0x57ddf2b809f8e1ce405d5e4852d99778336817c1c2f15f436eaf874b455b6286"
     },
     {
@@ -155,13 +181,76 @@
     },
     {
       "what": "Device-signed P-256 heartbeat relayed through /api/relay/heartbeat",
-      "chain": "device",
+      "chain": "money",
       "txHash": "0xaf7bdb2b47eb848a19cab079567dbccbab2f01e6a3c9d65ca1b2b687eb8f5421"
     },
     {
       "what": "Anyone re-sends loan 2's state to the device chain (resync, repairs a lost notification)",
       "chain": "money",
       "txHash": "0xfd273670b8ac483ab211cd37761d76f384fa766fddea8948527f3b7d0df5101e"
+    },
+    {
+      "what": "Enroll device P-256 public key (software stand-in, no attestation)",
+      "chain": "device",
+      "txHash": "0x66957be1725f5093583aec569d4c2d966d1d2b901ff7981457ef188c3e727d8e"
+    },
+    {
+      "what": "Originate loan 3: 120 USDC phone paid straight to the distributor, DEMO lock profile",
+      "chain": "money",
+      "txHash": "0x37c39473cffcc49a1a283ae48c57e984ee5c9c93b4f84576bb7d165b943bf81d"
+    },
+    {
+      "what": "Device heartbeat verified onchain by the P-256 precompile",
+      "chain": "device",
+      "txHash": "0x4a730258c918ec8ef2254c330ad5da594c32ab2eda35272abb559b0cf77e1c7f"
+    },
+    {
+      "what": "Borrower pays the amount due; lock level 3 -> 0 (Unlocked)",
+      "chain": "money",
+      "txHash": "0xad1d2b4873af68623f618811dd05b0e03bc4ba89cc8cfe24b06f32526157b5c0"
+    },
+    {
+      "what": "Relayer enrolls a second device key through /api/relay/enroll",
+      "chain": "device",
+      "txHash": "0xda8a366b7a4eb36773e7be097fe41b64d8e574e6846114966abf1d5c99dd9a5c"
+    },
+    {
+      "what": "Originate loan 4 on the KE-PAYGO profile (daily instalments, partial lock after 3 days, full after 7)",
+      "chain": "money",
+      "txHash": "0xfc693715c8e8f209694685d66f4c9766ac913d30e181dce8e11eaef5f17d3772"
+    },
+    {
+      "what": "Device-signed P-256 heartbeat relayed through /api/relay/heartbeat",
+      "chain": "device",
+      "txHash": "0x3a884a5d917dd501ffd0d79bc9f08ee43bf471ffb01770b190f07ab1fd8baf2e"
+    },
+    {
+      "what": "Anyone re-sends loan 4's state to the device chain (resync, repairs a lost notification)",
+      "chain": "money",
+      "txHash": "0x2e3100ba232ea6ba02eb4d62ecdfaa83ddb1f510845e3173b042300f8d36246e"
+    }
+  ],
+  "retiredContracts": [
+    {
+      "name": "DeviceRegistry",
+      "chain": "money",
+      "role": "Retired C-Chain fallback, replaced by the L1 deployment. Device chain: enrolls hardware P-256 keys, blocks double financing",
+      "address": "0xA74f0e2fb3f8B52f602D50CD2b1A9f6e0D1a116c",
+      "deployTx": "0x0481e7c8212158c8b4fda284725b72310f6b3ba7f72e020c0c930e98e165a9ed"
+    },
+    {
+      "name": "HeartbeatHub",
+      "chain": "money",
+      "role": "Retired C-Chain fallback, replaced by the L1 deployment. Device chain: verifies P-256 phone heartbeats and lock receipts (precompile 0x0100)",
+      "address": "0x9762AebF5C91077530903c2D1F56E5F4F531d7Fc",
+      "deployTx": "0x63dc351bd284eddfa71f4ea709bde189689350c75ec2051b2aca11939e8464c6"
+    },
+    {
+      "name": "LockRegistry",
+      "chain": "money",
+      "role": "Retired C-Chain fallback, replaced by the L1 deployment. Device chain: receives pool notifications, computes lock levels, disputes, late unlocks, unlock-only emergency role",
+      "address": "0xcb7239bfE3024168F4fD7364Fa144a8e810BdBD5",
+      "deployTx": "0x1af4f419d8c0f4d6c8cf807fa5d260a1298fdf75be8b5a59241a26ce07ba0a58"
     }
   ]
 }
