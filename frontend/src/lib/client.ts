@@ -1,10 +1,14 @@
-import { createPublicClient, http, type PublicClient } from "viem";
+import { createPublicClient, fallback, http, type HttpTransportConfig, type PublicClient } from "viem";
 import { chains, SINGLE_CHAIN, type ChainKey } from "@/config/chain";
+
+/** The chain's RPC, falling back to its backup RPCs in order when a call fails. */
+export const transportFor = (key: ChainKey, opts: HttpTransportConfig = {}) =>
+  fallback(chains[key].rpcUrls.map((u) => http(u, opts)));
 
 const reader = (key: ChainKey): PublicClient =>
   createPublicClient({
     chain: chains[key].chain,
-    transport: http(chains[key].rpcUrl, { batch: { wait: 16 }, retryCount: 2, timeout: 20_000 }),
+    transport: transportFor(key, { batch: { wait: 16 }, retryCount: 2, timeout: 20_000 }),
     batch: { multicall: true },
   });
 
@@ -13,7 +17,7 @@ const reader = (key: ChainKey): PublicClient =>
  * batch (not per call) at 100 blocks, so batched log queries always fail.
  */
 const logReader = (key: ChainKey): PublicClient =>
-  createPublicClient({ chain: chains[key].chain, transport: http(chains[key].rpcUrl, { retryCount: 2, timeout: 20_000 }) });
+  createPublicClient({ chain: chains[key].chain, transport: transportFor(key, { retryCount: 2, timeout: 20_000 }) });
 
 /** Read-only client of the money chain. Reads never depend on the connected wallet's network. */
 export const publicClient = reader("money");

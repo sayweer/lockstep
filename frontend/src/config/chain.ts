@@ -14,6 +14,8 @@ export interface ChainInfo {
   key: ChainKey;
   chain: Chain;
   rpcUrl: string;
+  /** `rpcUrl` first, then backups tried when it fails (public RPCs rate-limit shared IPs). */
+  rpcUrls: string[];
   /** Etherscan-compatible log API (CORS-enabled); `null` = read logs from the RPC only. */
   logsApi: string | null;
   /** First block with LOCKSTEP contracts on this chain; event indexing starts here. */
@@ -31,12 +33,13 @@ function envBigInt(value: string | undefined, fallback: bigint): bigint {
 }
 
 function build(key: ChainKey, env: { rpcUrl?: string; logsApi?: string; deployBlock?: string }): ChainInfo {
-  const c = deployment.chains[key] as { chainId: number; name: string; rpcUrl: string; explorer: string; logsApi?: string | null; multicall3?: string; deploymentBlock: number };
+  const c = deployment.chains[key] as { chainId: number; name: string; rpcUrl: string; explorer: string; logsApi?: string | null; multicall3?: string; deploymentBlock: number; fallbackRpcUrls?: string[] };
   const rpcUrl = env.rpcUrl || c.rpcUrl;
   const logsApi = env.logsApi === "off" ? null : env.logsApi || c.logsApi || null;
   return {
     key,
     rpcUrl,
+    rpcUrls: [rpcUrl, ...(c.fallbackRpcUrls ?? []).filter((u) => u !== rpcUrl)],
     logsApi,
     deployBlock: envBigInt(env.deployBlock, BigInt(c.deploymentBlock)),
     chain: defineChain({
