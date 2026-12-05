@@ -10,6 +10,9 @@
 // USDC), DEMO_DEVICE_P256_KEY (software stand-in for the phone's Keystore key), RELAY_TOKEN.
 // Steps: deposits -> enroll -> loan 1 (DEMO profile) -> heartbeat -> lock 0..3 -> pay -> unlock ->
 // second device through the relayer -> loan 2 -> relayed heartbeat -> resync.
+// CONTINUE=1 runs it again on a deployment that already has loans (e.g. after moving the device
+// contracts to the L1): no deposits, fresh device keys, loan ids read from the pool, and the new
+// transactions are appended to the recorded ones (earlier device-chain records were on C-Chain).
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -46,6 +49,7 @@ const abi = parseAbi([
   "function originate((address borrower, address distributor, bytes32 deviceId, bytes32 modelId, uint256 price, uint16 aprBps, uint64 period, uint32 instalments, uint8 profile) p) returns (uint256)",
   "function repay(uint256 loanId, uint256 amount)",
   "function resync(uint256 loanId)",
+  "function nextLoanId() view returns (uint256)",
   "function amountDue(uint256 loanId) view returns (uint256)",
   "function payoffAmount(uint256 loanId) view returns (uint256)",
   "function lockLevelAt(uint256 loanId, uint256 at) view returns (uint8)",
@@ -111,41 +115,46 @@ const level = async (id) =>
   dev.readContract({ address: A.LockRegistry, abi, functionName: "lockLevelAt", args: [id, (await pub.getBlock()).timestamp] });
 const model = keccak256(toHex("DEMO-PHONE"));
 
-const key1 = process.env.DEMO_DEVICE_P256_KEY.replace(/^0x/, "");
+const CONT = process.env.CONTINUE === "1";
+const base = process.env.DEMO_DEVICE_P256_KEY.replace(/^0x/, "");
+const key1 = CONT ? createHash("sha256").update(base + "|lockstep-continue-" + Date.now()).digest("hex") : base;
 const key2 = createHash("sha256").update(key1 + "|lockstep-demo-device-2").digest("hex");
 const d1 = device(key1);
 const d2 = device(key2);
 
 // ---- 1. tranche deposits
+if (!CONT) {
 await send("", USDC, "approve", [A.JuniorVault, 200_000000n], erc20Abi);
 await send("Junior (first-loss) tranche deposit, 200 USDC", A.JuniorVault, "deposit", [200_000000n, me]);
 await send("", USDC, "approve", [A.SeniorVault, 600_000000n], erc20Abi);
 await send("Senior tranche deposit, 600 USDC", A.SeniorVault, "deposit", [600_000000n, me]);
+}
 
 // ---- 2. device 1: enroll, loan 1 on the DEMO profile, heartbeat sent directly
 await send("Enroll device P-256 public key (software stand-in, no attestation)", A.DeviceRegistry, "enroll", [d1.id, d1.x, d1.y, keccak256(toHex("demo-software-key-no-attestation"))]);
-await send("Originate loan 1: 120 USDC phone paid straight to the distributor, DEMO lock profile", A.LockstepPool, "originate", [
+const loan1 = await pub.readContract({ address: A.LockstepPool, abi, functionName: "nextLoanId" });
+await send(`Originate loan ${loan1}: 120 USDC phone paid straight to the distributor, DEMO lock profile`, A.LockstepPool, "originate", [
   { borrower: me, distributor: me, deviceId: d1.id, modelId: model, price: 120_000000n, aprBps: 3000, period: 30n, instalments: 12, profile: 0 },
 ]);
-await waitForLoanOnDeviceChain(1n);
+await waitForLoanOnDeviceChain(loan1);
 const hb1 = await signHeartbeat(d1, 0);
 await send("Device heartbeat verified onchain by the P-256 precompile", A.HeartbeatHub, "heartbeat", [hb1.deviceId, BigInt(hb1.seq), BigInt(hb1.anchor), 0, hb1.r, hb1.s]);
 
 // ---- 3. loan 1 becomes overdue: 0 -> 1 -> 2 -> 3, then the borrower pays and it unlocks
 const seen = [];
 for (let i = 0; i < 40; i++) {
-  const lv = await level(1n);
+  const lv = await level(loan1);
   if (seen[seen.length - 1] !== lv) seen.push(lv);
   if (lv === 3) break;
   await sleep(5000);
 }
 console.log("lock levels seen:", seen.join(" -> "));
-await send("", USDC, "approve", [A.LockstepPool, await pub.readContract({ address: A.LockstepPool, abi, functionName: "payoffAmount", args: [1n] })], erc20Abi);
-const due = await pub.readContract({ address: A.LockstepPool, abi, functionName: "amountDue", args: [1n] });
-await send("Borrower pays the amount due; lock level 3 -> 0 (Unlocked)", A.LockstepPool, "repay", [1n, due]);
-for (let i = 0; i < 60 && (await level(1n)) !== 0; i++) await sleep(2000); // ICM delivery on two chains
-console.log("level after repay:", await level(1n), "amount paid:", due.toString());
-if ((await level(1n)) !== 0) throw new Error("the payment did not unlock the device chain");
+await send("", USDC, "approve", [A.LockstepPool, await pub.readContract({ address: A.LockstepPool, abi, functionName: "payoffAmount", args: [loan1] })], erc20Abi);
+const due = await pub.readContract({ address: A.LockstepPool, abi, functionName: "amountDue", args: [loan1] });
+await send("Borrower pays the amount due; lock level 3 -> 0 (Unlocked)", A.LockstepPool, "repay", [loan1, due]);
+for (let i = 0; i < 60 && (await level(loan1)) !== 0; i++) await sleep(2000); // ICM delivery on two chains
+console.log("level after repay:", await level(loan1), "amount paid:", due.toString());
+if ((await level(loan1)) !== 0) throw new Error("the payment did not unlock the device chain");
 
 // ---- 4. device 2 through the relayer: enroll, loan 2 on KE-PAYGO, relayed heartbeat
 console.log("no token:", await relay("/api/relay/enroll", { deviceId: d2.id, pubX: d2.x, pubY: d2.y }, ""));
@@ -156,10 +165,11 @@ await dev.waitForTransactionReceipt({ hash: eb.txHash });
 record.push({ what: "Relayer enrolls a second device key through /api/relay/enroll", chain: "device", txHash: eb.txHash });
 
 console.log("heartbeat before a loan (expect 409):", await relay("/api/relay/heartbeat", await signHeartbeat(d2, 0)));
-await send("Originate loan 2 on the KE-PAYGO profile (daily instalments, partial lock after 3 days, full after 7)", A.LockstepPool, "originate", [
+const loan2 = await pub.readContract({ address: A.LockstepPool, abi, functionName: "nextLoanId" });
+await send(`Originate loan ${loan2} on the KE-PAYGO profile (daily instalments, partial lock after 3 days, full after 7)`, A.LockstepPool, "originate", [
   { borrower: me, distributor: me, deviceId: d2.id, modelId: model, price: 150_000000n, aprBps: 3000, period: 86400n, instalments: 90, profile: 1 },
 ]);
-await waitForLoanOnDeviceChain(2n);
+await waitForLoanOnDeviceChain(loan2);
 const good = await signHeartbeat(d2, 0);
 console.log("tampered signature (expect 422 BadSignature):", await relay("/api/relay/heartbeat", { ...good, s: hex32(BigInt(good.s) ^ 1n) }));
 const [hc, hb] = await relay("/api/relay/heartbeat", good);
@@ -170,10 +180,11 @@ record.push({ what: "Device-signed P-256 heartbeat relayed through /api/relay/he
 console.log("second heartbeat right away (expect 429):", await relay("/api/relay/heartbeat", await signHeartbeat(d2, 0)));
 
 // ---- 5. resync: anyone can re-send a loan's state to the device chain
-await send("Anyone re-sends loan 2's state to the device chain (resync, repairs a lost notification)", A.LockstepPool, "resync", [2n]);
+await send(`Anyone re-sends loan ${loan2}'s state to the device chain (resync, repairs a lost notification)`, A.LockstepPool, "resync", [loan2]);
 
-dep.demoDevice = { deviceIdNote: "software P-256 stand-in key for the phone, enrolled without attestation", deviceId: d1.id, loanId: 1 };
-dep.demoTransactions = record;
+dep.demoDevice = { deviceIdNote: "software P-256 stand-in key for the phone, enrolled without attestation", deviceId: d1.id, loanId: Number(loan1) };
+// On CONTINUE the earlier device-chain records ran on C-Chain, which is the money chain.
+dep.demoTransactions = CONT ? [...(dep.demoTransactions ?? []).map((t) => (t.chain === "device" ? { ...t, chain: "money" } : t)), ...record] : record;
 const out = JSON.stringify(dep, null, 2) + "\n";
 writeFileSync("src/config/fuji.json", out);
 writeFileSync("../deployments/fuji.json", out);
