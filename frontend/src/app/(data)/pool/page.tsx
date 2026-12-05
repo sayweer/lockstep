@@ -285,7 +285,7 @@ function Finding({ snapshot: s, collateral: c }: { snapshot?: PoolSnapshot; coll
         <span className="live-dot size-1.5 rounded-full bg-accent" aria-hidden />
         {t.liveFrom(formatInt(s.blockNumber))}
       </p>
-      <h1 className="mt-3 font-serif text-[clamp(1.8rem,3.6vw,2.6rem)] leading-[1.05] text-ink text-balance">
+      <h1 className="mt-3 font-serif text-[clamp(2rem,4.2vw,3.4rem)] leading-[0.98] tracking-[-0.05em] text-ink text-balance">
         {c.activeCount === 0
           ? t.noActive(formatUsdc(s.poolValue))
           : t.freshHeadline(formatPct(c.freshRatio, 0))}

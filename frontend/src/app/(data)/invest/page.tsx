@@ -240,8 +240,8 @@ export default function InvestPage() {
   return (
     <div className="space-y-8">
       <header className="max-w-2xl">
-        <h1 className="font-serif text-4xl tracking-[-0.01em] text-ink sm:text-5xl">{t.title}</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+        <h1 className="page-title">{t.title}<span className="text-brand-ink">.</span></h1>
+        <p className="page-lede">
           {t.intro}
         </p>
       </header>
