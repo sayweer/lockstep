@@ -56,8 +56,10 @@ class LockController(private val ctx: Context) {
         } else {
             setPersistentHome(false)
             dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
-            // Keep only ourselves permitted; MainActivity.stopLockTask() leaves lock task mode.
-            dpm.setLockTaskPackages(admin, arrayOf(ctx.packageName))
+            // An empty allowlist makes the system leave lock task mode itself. stopLockTask() alone
+            // fails on some OEM builds (seen on Realme UI, Android 15) when the activity calling it
+            // is not in the locked task.
+            dpm.setLockTaskPackages(admin, arrayOf())
         }
     }
 
